@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#2e7bd6" />
+<title>白線の上を落ちるな！</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; position: fixed;
+    background: #1a1d22;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    user-select: none; -webkit-user-select: none;
+    touch-action: none; overscroll-behavior: none;
+    -webkit-touch-callout: none;
+  }
+  #wrap {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: #1a1d22;
+  }
+  #game {
+    display: block;
+    background: #5a5f66;
+    box-shadow: 0 0 40px rgba(0,0,0,.5);
+    touch-action: none;
+  }
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; text-align: center; padding: 24px;
+    color: #fff;
+  }
+  .hidden { display: none !important; }
+  .titlebox {
+    background: linear-gradient(#3a93f0, #1f6fd0);
+    border: 4px solid #fff; border-radius: 18px;
+    padding: 14px 22px; box-shadow: 0 8px 22px rgba(0,0,0,.45);
+    max-width: 92vw;
+  }
+  .titlebox .small {
+    font-size: clamp(15px, 4.6vw, 24px); font-weight: 900; color: #fff;
+    text-shadow: 0 2px 0 #14538f, 0 3px 6px rgba(0,0,0,.4);
+  }
+  .titlebox .big {
+    font-size: clamp(34px, 11vw, 74px); font-weight: 900; line-height: 1.04; letter-spacing: 1px;
+    color: #fff; -webkit-text-stroke: 3px #14538f;
+    text-shadow: 0 5px 0 #14538f, 0 9px 16px rgba(0,0,0,.4);
+    margin-top: 2px;
+  }
+  .titlebox .big .y { color: #ffd23c; -webkit-text-stroke: 3px #9a6b00; text-shadow: 0 5px 0 #9a6b00, 0 9px 16px rgba(0,0,0,.4); }
+  .bubble {
+    position: relative; background: #fff; color: #1d2733;
+    border: 3px solid #14538f; border-radius: 16px; padding: 12px 18px;
+    font-size: clamp(14px, 4vw, 19px); font-weight: 900; line-height: 1.5;
+    box-shadow: 0 6px 14px rgba(0,0,0,.3); max-width: 460px;
+  }
+  .bubble b { color: #e8392b; }
+  .btn {
+    appearance: none; border: none; cursor: pointer;
+    font-family: inherit; font-weight: 900; color: #6b3b00;
+    background: linear-gradient(#ffe07a, #ffb52e);
+    border: 3px solid #fff; border-radius: 999px;
+    padding: 15px 50px; font-size: clamp(22px, 6vw, 32px);
+    box-shadow: 0 8px 0 #d98c00, 0 12px 20px rgba(0,0,0,.3);
+    transition: transform .06s, box-shadow .06s;
+  }
+  .btn:active { transform: translateY(5px); box-shadow: 0 3px 0 #d98c00, 0 6px 12px rgba(0,0,0,.3); }
+  .btn .arr { color: #e8392b; }
+  .hs {
+    background: #2a6fd6; border: 3px solid #fff; border-radius: 16px;
+    padding: 8px 26px; color: #fff; font-weight: 900;
+    box-shadow: 0 6px 14px rgba(0,0,0,.3);
+  }
+  .hs .label { font-size: 13px; opacity: .9; }
+  .hs .val { font-size: clamp(28px, 8vw, 42px); color: #ffe06a; line-height: 1; }
+  .hint {
+    display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center;
+    max-width: 520px; font-size: clamp(12px, 3.3vw, 15px); font-weight: 700;
+    color: #1d2733; background: rgba(255,255,255,.92); border-radius: 14px; padding: 10px 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.2);
+  }
+  .hint span { white-space: nowrap; }
+  .go-title { font-size: clamp(32px, 9.5vw, 60px); font-weight: 900; color: #fff;
+    -webkit-text-stroke: 2px #b3261e; text-shadow: 0 4px 0 #b3261e, 0 8px 16px rgba(0,0,0,.4); }
+  .scorecard {
+    background: rgba(255,255,255,.96); color: #1d2733; border-radius: 18px;
+    padding: 16px 30px; box-shadow: 0 6px 16px rgba(0,0,0,.3); min-width: 240px;
+  }
+  .scorecard .row { display: flex; justify-content: space-between; gap: 30px; font-weight: 900; margin: 6px 0; }
+  .scorecard .row .v { color: #2a7fff; }
+  .scorecard .row .v.gold { color: #e6a800; }
+  .new-record { color: #e8392b; font-weight: 900; font-size: 20px; animation: pop .6s infinite alternate; }
+  @keyframes pop { from { transform: scale(1);} to { transform: scale(1.12);} }
+  #hud {
+    position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 0; right: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none;
+  }
+  #hud .nums {
+    width: 100%; display: flex; justify-content: space-between; padding: 0 16px;
+    font-weight: 900; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.5);
+    font-size: clamp(16px, 4.5vw, 22px);
+  }
+  #balance {
+    width: min(64vw, 280px); height: 12px; border-radius: 999px;
+    background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.85);
+    position: relative; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+  }
+  #balMark {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #36d06b; border: 2px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,.4);
+    transition: background .1s;
+  }
+  #balance .center { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 2px; background: rgba(255,255,255,.7); transform: translateX(-50%); }
+  .credit { position: absolute; bottom: 8px; font-size: 11px; color: rgba(255,255,255,.6); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="nums">
+      <div>🚶 <span id="hudScore">0</span> m</div>
+      <div>👑 <span id="hudBest">0</span> m</div>
+    </div>
+    <div id="balance"><div class="center"></div><div id="balMark"></div></div>
+  </div>
+
+  <!-- Title -->
+  <div id="titleScreen" class="overlay">
+    <div class="titlebox">
+      <div class="small">車道と歩道の間の</div>
+      <div class="big">白線の上を<br><span class="y">落ちるな！</span></div>
+    </div>
+    <div class="bubble">果たして <b>記録</b> を<br>伸ばせるのか!?</div>
+    <button class="btn" id="startBtn"><span class="arr">▶</span> スタート <span class="arr">▶</span></button>
+    <div class="hs"><div class="label">👑 ハイスコア</div><div class="val"><span id="bestTitle">0</span> m</div></div>
+    <div class="hint">
+      <span>👈👉 タップ/ドラッグで<b>左右に</b>バランス</span>
+      <span>⚪ 白線から<b>落ちたら終わり</b></span>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div id="gameoverScreen" class="overlay hidden">
+    <div class="go-title" id="goTitle">落ちた…💦</div>
+    <div id="newRecord" class="new-record hidden">🎉 ニューレコード！ 🎉</div>
+    <div class="scorecard">
+      <div class="row"><span>きろく</span><span class="v"><span id="finalScore">0</span> m</span></div>
+      <div class="row"><span>ハイスコア</span><span class="v gold"><span id="finalBest">0</span> m</span></div>
+    </div>
+    <button class="btn" id="retryBtn">もう一回！</button>
+    <div class="hint"><span>白線をキープしてもっと先へ🚶</span></div>
+  </div>
+
+  <div class="credit">白線の上を落ちるな！ — Stay on the Line</div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  // ---- Screen / scaling ----
+  let W = 0, H = 0, DPR = 1;
+  const VW = 420;          // virtual width
+  let scale = 1, fieldH = 0;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    const maxW = Math.min(W, 560);
+    canvas.style.width = maxW + "px";
+    canvas.style.height = H + "px";
+    canvas.width = Math.floor(maxW * DPR);
+    canvas.height = Math.floor(H * DPR);
+    scale = maxW / VW;
+    fieldH = H / scale;
+    ctx.setTransform(DPR * scale, 0, 0, DPR * scale, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+
+  // ---- State ----
+  const STATE = { TITLE: 0, PLAY: 1, OVER: 2 };
+  let state = STATE.TITLE;
+  let best = parseInt(localStorage.getItem("whiteline_best") || "0", 10) || 0;
+
+  // ---- World ----
+  const SPACING = 12;       // virtual px between path points
+  const LINE_W = 30;        // visual width of white line
+  const FALL_TH = 22;       // max distance from line center before falling
+  let path = [];            // [{y, x}] top(small y) -> bottom(large y)
+  let pathHeadTopX = VW / 2;
+  let heading = 0;
+  let dist = 0;             // meters (score)
+  let scrollSpeed = 2.2;
+  let frame = 0;
+  let texOff = 0;           // scrolling texture offset
+  let shake = 0;
+  let cars = [];            // decoration cars on the road side
+
+  const boy = { x: VW / 2, vx: 0, targetX: VW / 2, step: 0, fall: 0, fallVX: 0, rot: 0 };
+  let boyY = 0;
+
+  // input
+  let pointerActive = false, pointerX = null;
+  const keys = { left: false, right: false };
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  // ---- Path generation (line meanders) ----
+  function difficulty() { return Math.min(dist / 450, 1); }
+
+  function nextX(fromX) {
+    const d = difficulty();
+    const curv = 0.28 + d * 0.55;
+    const maxH = 1.3 + d * 2.4;
+    const margin = 78;
+    heading += rand(-curv, curv);
+    heading *= 0.9;
+    if (fromX < margin) heading += 0.45;
+    if (fromX > VW - margin) heading -= 0.45;
+    heading = clamp(heading, -maxH, maxH);
+    return clamp(fromX + heading, margin * 0.7, VW - margin * 0.7);
+  }
+
+  function resetWorld() {
+    path = [];
+    heading = 0;
+    pathHeadTopX = VW / 2;
+    // fill from below screen up to above screen
+    let y = fieldH + SPACING * 2;
+    let x = VW / 2;
+    while (y > -SPACING * 2) {
+      path.push({ y, x });
+      y -= SPACING;
+      x = nextX(x);
+    }
+    path.reverse(); // now top -> bottom
+    pathHeadTopX = path[0].x;
+    cars = [];
+    texOff = 0;
+  }
+
+  function scrollPath(sp) {
+    for (const p of path) p.y += sp;
+    // drop points well below screen
+    while (path.length && path[path.length - 1].y > fieldH + SPACING * 2) path.pop();
+    // add new points above
+    while (path.length === 0 || path[0].y > -SPACING) {
+      const topY = path.length ? path[0].y : 0;
+      const ny = topY - SPACING;
+      pathHeadTopX = nextX(pathHeadTopX);
+      path.unshift({ y: ny, x: pathHeadTopX });
+    }
+  }
+
+  function lineXAt(y) {
+    // find bracketing points (path sorted top->bottom)
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1];
+      if (y >= a.y && y <= b.y) {
+        const t = (y - a.y) / (b.y - a.y || 1);
+        return a.x + (b.x - a.x) * t;
+      }
+    }
+    return path.length ? path[Math.min(path.length - 1, 1)].x : VW / 2;
+  }
+
+  // ---- Cars (road-side decoration) ----
+  function maybeSpawnCar() {
+    if (Math.random() < 0.012 && cars.length < 3) {
+      // road is on the LEFT of the line; cars drive there
+      cars.push({ y: fieldH + 60, x: 0, life: 1 });
+    }
+  }
+
+  // ---- Lifecycle ----
+  function startGame() {
+    state = STATE.PLAY;
+    dist = 0;
+    scrollSpeed = 2.4;
+    frame = 0; shake = 0;
+    boy.x = VW / 2; boy.targetX = VW / 2; boy.vx = 0;
+    boy.fall = 0; boy.fallVX = 0; boy.rot = 0; boy.step = 0;
+    boyY = fieldH * 0.72;
+    resetWorld();
+    document.getElementById("titleScreen").classList.add("hidden");
+    document.getElementById("gameoverScreen").classList.add("hidden");
+    document.getElementById("hud").classList.remove("hidden");
+    document.getElementById("hudBest").textContent = best;
+  }
+
+  function fallOff(side) {
+    if (state !== STATE.PLAY) return;
+    state = STATE.OVER;
+    shake = 14;
+    boy.fall = 1;
+    boy.fallVX = side === "road" ? -2.6 : 2.6; // road=left, sidewalk=right
+    document.getElementById("goTitle").textContent = side === "road" ? "車道に落ちた…🚗💦" : "歩道に落ちた…💦";
+    const m = Math.floor(dist);
+    const isRecord = m > best;
+    if (isRecord) { best = m; localStorage.setItem("whiteline_best", String(best)); }
+    document.getElementById("finalScore").textContent = m;
+    document.getElementById("finalBest").textContent = best;
+    document.getElementById("newRecord").classList.toggle("hidden", !isRecord);
+    document.getElementById("hud").classList.add("hidden");
+    setTimeout(() => document.getElementById("gameoverScreen").classList.remove("hidden"), 750);
+  }
+
+  // ---- Update ----
+  function update() {
+    frame++;
+    if (state === STATE.PLAY) {
+      scrollSpeed = 2.4 + Math.min(dist / 220, 4.2);
+      dist += scrollSpeed * 0.12;
+
+      // steering
+      let tx = boy.x;
+      if (pointerActive && pointerX != null) tx = pointerX;
+      if (keys.left) tx -= 6;
+      if (keys.right) tx += 6;
+      boy.targetX = clamp(tx, 18, VW - 18);
+      boy.vx += (boy.targetX - boy.x) * 0.2;
+      boy.vx *= 0.7;
+      boy.x += boy.vx;
+      boy.x = clamp(boy.x, 18, VW - 18);
+      boy.step += scrollSpeed * 0.12;
+
+      scrollPath(scrollSpeed);
+      texOff = (texOff + scrollSpeed) % 1000;
+
+      // cars
+      maybeSpawnCar();
+      for (const c of cars) c.y -= scrollSpeed * 2.4;
+      cars = cars.filter(c => c.y > -120);
+
+      // balance check
+      const lx = lineXAt(boyY);
+      const off = boy.x - lx;
+      updateBalanceUI(off);
+      if (Math.abs(off) > FALL_TH) fallOff(off < 0 ? "road" : "sidewalk");
+
+      document.getElementById("hudScore").textContent = Math.floor(dist);
+
+    } else if (state === STATE.TITLE) {
+      // attract mode: slow auto-walk on the line
+      scrollSpeed = 1.6;
+      scrollPath(scrollSpeed);
+      texOff = (texOff + scrollSpeed) % 1000;
+      const lx = lineXAt(boyY);
+      boy.x += (lx - boy.x) * 0.12;
+      boy.step += 0.16;
+      maybeSpawnCar();
+      for (const c of cars) c.y -= scrollSpeed * 1.4;
+      cars = cars.filter(c => c.y > -120);
+
+    } else if (state === STATE.OVER) {
+      // boy falls off to the side
+      if (boy.fall > 0) {
+        boy.x += boy.fallVX;
+        boy.fallVX *= 0.98;
+        boy.rot += boy.fallVX > 0 ? 0.12 : -0.12;
+        boy.fall += 1;
+      }
+      for (const c of cars) c.y -= 1;
+      cars = cars.filter(c => c.y > -120);
+    }
+    if (shake > 0.4) shake *= 0.85;
+  }
+
+  function updateBalanceUI(off) {
+    const mark = document.getElementById("balMark");
+    const t = clamp(off / FALL_TH, -1, 1);
+    mark.style.left = (50 + t * 50) + "%";
+    const danger = Math.abs(t);
+    mark.style.background = danger > 0.66 ? "#ff4136" : danger > 0.4 ? "#ffb52e" : "#36d06b";
+  }
+
+  // ---- Render ----
+  function draw() {
+    ctx.save();
+    if (shake > 0.5) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+
+    // base sky/ground fallback
+    ctx.fillStyle = "#5a5f66";
+    ctx.fillRect(-40, -40, VW + 80, fieldH + 80);
+
+    if (path.length >= 2) {
+      // ROAD polygon (left of line) ----------------------------
+      ctx.beginPath();
+      ctx.moveTo(-40, -40);
+      ctx.lineTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.lineTo(-40, fieldH + 40);
+      ctx.closePath();
+      ctx.fillStyle = "#41454b"; // asphalt
+      ctx.fill();
+
+      // SIDEWALK polygon (right of line) -----------------------
+      ctx.beginPath();
+      ctx.moveTo(VW + 40, -40);
+      ctx.lineTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.lineTo(VW + 40, fieldH + 40);
+      ctx.closePath();
+      ctx.fillStyle = "#b9b2a4"; // pavement
+      ctx.fill();
+
+      drawRoadDetail();
+      drawSidewalkDetail();
+      drawCars();
+      drawWhiteLine();
+    }
+
+    drawBoy();
+
+    ctx.restore();
+  }
+
+  function drawRoadDetail() {
+    // dashed lane line on the road, offset left from the white line
+    ctx.save();
+    // clip to road polygon
+    ctx.beginPath();
+    ctx.moveTo(-40, -40);
+    ctx.lineTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+    ctx.lineTo(-40, fieldH + 40);
+    ctx.closePath();
+    ctx.clip();
+    // subtle asphalt speckle
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = "#2c2f34";
+    const o = texOff % 26;
+    for (let y = -26 + o; y < fieldH + 26; y += 26) {
+      for (let x = -40; x < VW; x += 34) ctx.fillRect(x + ((y / 26) % 2) * 17, y, 6, 6);
+    }
+    ctx.globalAlpha = 1;
+    // dashed yellow center lane
+    ctx.strokeStyle = "#f2c33a";
+    ctx.lineWidth = 7;
+    ctx.setLineDash([26, 22]);
+    ctx.lineDashOffset = -texOff;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i];
+      const lx = p.x - 70; // road lane to the left of the curb line
+      if (!started) { ctx.moveTo(lx, p.y); started = true; }
+      else ctx.lineTo(lx, p.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawSidewalkDetail() {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(VW + 40, -40);
+    ctx.lineTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+    ctx.lineTo(VW + 40, fieldH + 40);
+    ctx.closePath();
+    ctx.clip();
+    // tile seams (horizontal)
+    ctx.strokeStyle = "rgba(120,112,98,.5)";
+    ctx.lineWidth = 2;
+    const o = texOff % 34;
+    for (let y = -34 + o; y < fieldH + 34; y += 34) {
+      ctx.beginPath(); ctx.moveTo(-40, y); ctx.lineTo(VW + 40, y); ctx.stroke();
+    }
+    // a couple of vertical seams
+    for (let vx = 0; vx < 3; vx++) {
+      ctx.beginPath();
+      for (let i = 0; i < path.length; i++) {
+        const p = path[i];
+        const x = p.x + 40 + vx * 80;
+        if (i === 0) ctx.moveTo(x, p.y); else ctx.lineTo(x, p.y);
+      }
+      ctx.stroke();
+    }
+    // curb shadow next to the line
+    ctx.strokeStyle = "rgba(80,75,66,.5)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i]; const x = p.x + LINE_W / 2 + 3;
+      if (i === 0) ctx.moveTo(x, p.y); else ctx.lineTo(x, p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCars() {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-40, -40);
+    ctx.lineTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+    ctx.lineTo(-40, fieldH + 40);
+    ctx.closePath();
+    ctx.clip();
+    for (const c of cars) {
+      const cx = lineXAt(clamp(c.y, 0, fieldH)) - 64;
+      const cy = c.y;
+      ctx.save();
+      ctx.translate(cx, cy);
+      // body
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      ctx.fillRect(-21, -36, 44, 76); // shadow-ish
+      const grad = ctx.createLinearGradient(-20, 0, 20, 0);
+      grad.addColorStop(0, "#d23b3b"); grad.addColorStop(1, "#ff6b6b");
+      ctx.fillStyle = grad;
+      roundRect(-20, -38, 40, 76, 10); ctx.fill();
+      // windows
+      ctx.fillStyle = "#bfe0ff";
+      roundRect(-15, -28, 30, 22, 5); ctx.fill();
+      roundRect(-15, 8, 30, 20, 5); ctx.fill();
+      ctx.fillStyle = "#fff3b0";
+      ctx.fillRect(-17, -38, 8, 6); ctx.fillRect(9, -38, 8, 6); // headlights (top = forward)
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawWhiteLine() {
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    // soft edge
+    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    ctx.lineWidth = LINE_W + 6;
+    strokePath();
+    // main white line
+    ctx.strokeStyle = "#f4f4f0";
+    ctx.lineWidth = LINE_W;
+    strokePath();
+    // worn dashes in the middle of the line
+    ctx.strokeStyle = "rgba(180,180,172,.5)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 16]);
+    ctx.lineDashOffset = -texOff;
+    strokePath();
+    ctx.setLineDash([]);
+  }
+
+  function strokePath() {
+    ctx.beginPath();
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i];
+      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+  }
+
+  function drawBoy() {
+    if (!path.length) return;
+    const x = boy.x, y = boyY;
+    const bob = Math.sin(boy.step * 6) * 1.6;
+    const swing = Math.sin(boy.step * 6) * 0.5;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    if (state === STATE.OVER && boy.fall) ctx.rotate(boy.rot);
+    // shadow
+    ctx.fillStyle = "rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(0, 22, 14, 5, 0, 0, 7); ctx.fill();
+    // legs
+    ctx.strokeStyle = "#2a2f6b"; ctx.lineWidth = 6; ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-3, 8); ctx.lineTo(-4 + swing * 8, 22);
+    ctx.moveTo(3, 8); ctx.lineTo(4 - swing * 8, 22);
+    ctx.stroke();
+    // shoes
+    ctx.fillStyle = "#e8392b";
+    ctx.beginPath(); ctx.ellipse(-4 + swing * 8, 23, 4.5, 3, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(4 - swing * 8, 23, 4.5, 3, 0, 0, 7); ctx.fill();
+    // body (blue hoodie)
+    ctx.fillStyle = "#2f6fd0";
+    roundRect(-9, -8, 18, 18, 6); ctx.fill();
+    // arms out for balance
+    ctx.strokeStyle = "#2f6fd0"; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-7, -4); ctx.lineTo(-19, -8 - swing * 6);
+    ctx.moveTo(7, -4); ctx.lineTo(19, -8 + swing * 6);
+    ctx.stroke();
+    // hands
+    ctx.fillStyle = "#f3c9a8";
+    ctx.beginPath(); ctx.arc(-20, -8 - swing * 6, 3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(20, -8 + swing * 6, 3, 0, 7); ctx.fill();
+    // head
+    ctx.fillStyle = "#f3c9a8";
+    ctx.beginPath(); ctx.arc(0, -16, 8, 0, 7); ctx.fill();
+    // hair (brown)
+    ctx.fillStyle = "#6b4423";
+    ctx.beginPath();
+    ctx.arc(0, -18, 8.5, Math.PI, 0);
+    ctx.lineTo(8.5, -16);
+    ctx.lineTo(-8.5, -16);
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -20, 8.5, Math.PI, 2 * Math.PI); ctx.fill();
+    ctx.restore();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ---- Loop ----
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---- Input ----
+  function canvasToVX(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    return (clientX - rect.left) / rect.width * VW;
+  }
+  canvas.addEventListener("pointerdown", e => {
+    pointerActive = true; pointerX = canvasToVX(e.clientX);
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", e => { if (pointerActive) pointerX = canvasToVX(e.clientX); });
+  const endPtr = () => { pointerActive = false; };
+  canvas.addEventListener("pointerup", endPtr);
+  canvas.addEventListener("pointercancel", endPtr);
+
+  window.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+    if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+    if (e.key === " " || e.key === "Enter") {
+      if (state === STATE.TITLE) startGame();
+      else if (state === STATE.OVER && !document.getElementById("gameoverScreen").classList.contains("hidden")) startGame();
+    }
+  });
+  window.addEventListener("keyup", e => {
+    if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+    if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+  });
+
+  document.getElementById("startBtn").addEventListener("click", startGame);
+  document.getElementById("retryBtn").addEventListener("click", startGame);
+
+  // ---- init ----
+  resize();
+  resetWorld();
+  boyY = fieldH * 0.72;
+  document.getElementById("bestTitle").textContent = best;
+  loop();
+})();
+</script>
+</body>
+</html>
